@@ -1,0 +1,53 @@
+{#- scmaine-chrome shared topbar macro. The MARKUP + styling is the single source
+    of truth for the Triage / Qualify header; each host app passes its own data
+    (tabs, active state, and — Triage only — a user chip + feedback button) so the
+    same chrome renders correctly in both apps. Pair with static/topbar.css.
+
+    Params:
+      brand_href    : href for the "Triage" wordmark
+      brand_target  : optional target (e.g. "_blank") — rel=noopener added when set
+      tabs          : list of dicts, each:
+                        label     (str, required)
+                        href      (str)            — omit/empty for a disabled tab
+                        target    (str, optional)  — "_blank" opens a new tab (+rel=noopener)
+                        active    (bool)           — renders .is-active underline
+                        disabled  (bool)           — renders the grayed .is-disabled state
+                        badge     (str, optional)  — "New" (enabled → .topbar__new) or
+                                                     "Coming soon" (disabled → .soon)
+                        title     (str, optional)  — tooltip
+                      Pass [] to render brand-only (e.g. a logged-out state).
+      feedback      : optional dict {hx_get, target, swap, label} — renders the
+                      global feedback button (Triage). Requires the host's `.fb-btn`
+                      CSS + the hx target element.
+      user          : optional obj/dict with .display_name (renders the monogram chip)
+      csrf_token    : required with logout_action
+      logout_action : optional POST url for a "Sign out" button
+-#}
+{% macro topbar(brand_href, tabs, brand_target=None, feedback=None, user=None, csrf_token=None, logout_action=None) -%}
+<header class="topbar">
+  <a href="{{ brand_href }}" class="brand"{% if brand_target %} target="{{ brand_target }}" rel="noopener"{% endif %}>Triage</a>
+  {% if tabs %}
+  <nav class="topbar__nav">
+    {% for t in tabs -%}
+    {% if t.disabled -%}
+    <span class="topbar__link is-disabled" aria-disabled="true"{% if t.title %} title="{{ t.title }}"{% endif %}>{{ t.label }}{% if t.badge %}<span class="soon">{{ t.badge }}</span>{% endif %}</span>
+    {%- else -%}
+    <a class="topbar__link{% if t.active %} is-active{% endif %}" href="{{ t.href }}"{% if t.target %} target="{{ t.target }}" rel="noopener"{% endif %}{% if t.title %} title="{{ t.title }}"{% endif %}>{{ t.label }}{% if t.badge %}<span class="topbar__new">{{ t.badge }}</span>{% endif %}</a>
+    {%- endif %}
+    {% endfor -%}
+  </nav>
+  {% endif %}
+  {% if feedback %}
+  <button type="button" class="fb-btn" title="Report a bug or share an idea" hx-get="{{ feedback.hx_get }}" hx-target="{{ feedback.target }}" hx-swap="{{ feedback.swap | default('innerHTML') }}">{{ feedback.label | default('⚑ Feedback') }}</button>
+  {% endif %}
+  {% if user %}
+  <span class="user-chip"><span class="user-ava">{{ user.display_name[:1] }}</span>{{ user.display_name }}</span>
+  {% if logout_action %}
+  <form method="post" action="{{ logout_action }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn-link">Sign out</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</header>
+{%- endmacro %}
